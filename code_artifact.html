@@ -1,0 +1,2254 @@
+<!DOCTYPE html>
+<html lang="th" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบติดตามผลการดำเนินงานตามตัวชี้วัด — แบบรายงานรายไตรมาส</title>
+
+  <!-- Google Font: Bai Jamjuree (400, 500, 600, 700) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Bai Jamjuree"', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              DEFAULT: '#1B365D',
+              dark: '#122643',
+              light: '#2A4B7C',
+              soft: '#EEF2F7',
+            },
+            gold: {
+              DEFAULT: '#C59B27',
+              light: '#FBF6E8',
+              dark: '#9E7B1B',
+            },
+            canvas: '#F6F7F9',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Base typography & anti-italic enforcement */
+    * {
+      font-style: normal !important;
+    }
+
+    body {
+      font-family: 'Bai Jamjuree', sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle scrollbar for tables */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #475569;
+    }
+
+    /* Print styling: print only the formal 4-part report */
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #0F172A !important;
+      }
+      #app-shell,
+      #notice-bar,
+      #kpi-modal,
+      #confirm-modal,
+      #toast-container,
+      .no-print {
+        display: none !important;
+      }
+      #report-modal {
+        position: static !important;
+        display: block !important;
+        background: transparent !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      #report-modal-panel {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #FFFFFF !important;
+        color: #0F172A !important;
+      }
+      #report-printable-area {
+        padding: 0 !important;
+      }
+      .print-break-avoid {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-canvas text-slate-900 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen">
+
+  <!-- 1. Top Subtle Notice Bar (Dismissible) -->
+  <div id="notice-bar" class="bg-navy text-white dark:bg-slate-950 border-b border-navy-light/30 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-4 text-sm">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="inline-block w-2 h-2 rounded-full bg-gold shrink-0"></span>
+        <p class="truncate sm:whitespace-normal font-medium tracking-normal text-slate-100">
+          เอกสารจำลองเพื่อการฝึกอบรมเท่านั้น ไม่ใช่เอกสารจริงของสำนักงาน กสม.
+        </p>
+      </div>
+      <button
+        id="dismiss-notice-btn"
+        type="button"
+        class="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+        aria-label="ปิดแถบแจ้งเตือน"
+      >
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Application Shell -->
+  <div id="app-shell">
+    <!-- 2. Sticky Header Bar -->
+    <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <!-- Title & Period Controls -->
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-lg bg-navy dark:bg-slate-800 border border-navy/10 dark:border-slate-700 flex items-center justify-center shrink-0">
+                <i data-lucide="bar-chart-3" class="w-5 h-5 text-gold"></i>
+              </div>
+              <div>
+                <h1 class="text-lg sm:text-xl font-bold text-navy dark:text-white leading-tight">
+                  ระบบติดตามผลการดำเนินงานตามตัวชี้วัด
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  แบบรายงานผลการดำเนินงานรายไตรมาสสำหรับผู้บริหาร
+                </p>
+              </div>
+            </div>
+
+            <!-- Interactive Quarter & Fiscal Year Selector -->
+            <div class="flex items-center gap-2 sm:border-l sm:border-slate-200 sm:dark:border-slate-700 sm:pl-5">
+              <label for="quarter-select" class="sr-only">ไตรมาส</label>
+              <select
+                id="quarter-select"
+                class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-medium rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold cursor-pointer"
+              >
+                <option value="1">ไตรมาสที่ 1</option>
+                <option value="2">ไตรมาสที่ 2</option>
+                <option value="3" selected>ไตรมาสที่ 3</option>
+                <option value="4">ไตรมาสที่ 4</option>
+              </select>
+
+              <label for="year-select" class="sr-only">ปีงบประมาณ</label>
+              <select
+                id="year-select"
+                class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-medium rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold cursor-pointer tabular-nums"
+              >
+                <option value="2568">ปีงบประมาณ พ.ศ. 2568</option>
+                <option value="2569" selected>ปีงบประมาณ พ.ศ. 2569</option>
+                <option value="2570">ปีงบประมาณ พ.ศ. 2570</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="open-add-kpi-btn"
+              type="button"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-navy hover:bg-navy-dark text-white text-sm font-medium transition-colors shadow-sm"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>เพิ่มตัวชี้วัด</span>
+            </button>
+
+            <button
+              id="open-report-btn"
+              type="button"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm font-medium transition-colors"
+            >
+              <i data-lucide="file-text" class="w-4 h-4 text-navy dark:text-gold"></i>
+              <span>พิมพ์รายงาน 4 ส่วน</span>
+            </button>
+
+            <button
+              id="reset-demo-btn"
+              type="button"
+              title="รีเซ็ตข้อมูลจำลองกลับสู่ค่าเริ่มต้น"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-sm font-medium transition-colors"
+            >
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">รีเซ็ตข้อมูลจำลอง</span>
+            </button>
+
+            <button
+              id="theme-toggle-btn"
+              type="button"
+              title="สลับโหมดสว่าง/โหมดมืด"
+              class="p-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors"
+              aria-label="สลับธีมสี"
+            >
+              <i id="theme-icon-sun" data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+              <i id="theme-icon-moon" data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+
+      <!-- SECTION 1: บทสรุปสำหรับผู้บริหาร -->
+      <section aria-labelledby="section-1-title" class="space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-gold-dark dark:text-gold">
+              ส่วนที่ 1 • ภาพรวมผู้บริหาร
+            </span>
+            <h2 id="section-1-title" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mt-0.5">
+              บทสรุปสำหรับผู้บริหาร
+            </h2>
+          </div>
+          <p id="period-subtitle" class="text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+            ประจำไตรมาสที่ 3 ปีงบประมาณ พ.ศ. 2569
+          </p>
+        </div>
+
+        <!-- 4 Clickable KPI Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="summary-cards-grid">
+          <!-- Card 1: Total -->
+          <button
+            type="button"
+            data-filter-card="all"
+            class="summary-card text-left bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 hover:border-navy/40 dark:hover:border-slate-500 transition-all shadow-sm focus:outline-none"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-slate-600 dark:text-slate-300">ตัวชี้วัดทั้งหมด</span>
+              <span class="w-8 h-8 rounded-lg bg-navy-soft dark:bg-slate-700 flex items-center justify-center text-navy dark:text-slate-200">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2.5">
+              <span id="stat-total-count" class="text-3xl font-bold text-slate-900 dark:text-white tabular-nums">0</span>
+              <span class="text-sm text-slate-500 dark:text-slate-400">ตัวชี้วัด</span>
+            </div>
+            <div class="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>ผลสัมฤทธิ์เฉลี่ยรวม</span>
+              <span id="stat-avg-pct" class="font-semibold text-navy dark:text-gold tabular-nums">0.0%</span>
+            </div>
+          </button>
+
+          <!-- Card 2: Green -->
+          <button
+            type="button"
+            data-filter-card="green"
+            class="summary-card text-left bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 hover:border-[#15803D]/50 transition-all shadow-sm focus:outline-none"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-slate-600 dark:text-slate-300">เป็นไปตามแผน — เขียว</span>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[#ECFDF5] text-[#15803D] border border-[#BBF7D0] dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800 tabular-nums">
+                ≥ 75%
+              </span>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2.5">
+              <span id="stat-green-count" class="text-3xl font-bold text-[#15803D] dark:text-emerald-400 tabular-nums">0</span>
+              <span class="text-sm text-slate-500 dark:text-slate-400">ตัวชี้วัด</span>
+            </div>
+            <div class="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>สัดส่วนต่อทั้งหมด</span>
+              <span id="stat-green-share" class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">0%</span>
+            </div>
+          </button>
+
+          <!-- Card 3: Yellow -->
+          <button
+            type="button"
+            data-filter-card="yellow"
+            class="summary-card text-left bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 hover:border-[#B45309]/50 transition-all shadow-sm focus:outline-none"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-slate-600 dark:text-slate-300">ต้องเฝ้าระวัง — เหลือง</span>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800 tabular-nums">
+                60–74%
+              </span>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2.5">
+              <span id="stat-yellow-count" class="text-3xl font-bold text-[#B45309] dark:text-amber-400 tabular-nums">0</span>
+              <span class="text-sm text-slate-500 dark:text-slate-400">ตัวชี้วัด</span>
+            </div>
+            <div class="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>สัดส่วนต่อทั้งหมด</span>
+              <span id="stat-yellow-share" class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">0%</span>
+            </div>
+          </button>
+
+          <!-- Card 4: Red -->
+          <button
+            type="button"
+            data-filter-card="red"
+            class="summary-card text-left bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 hover:border-[#B91C1C]/50 transition-all shadow-sm focus:outline-none"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-slate-600 dark:text-slate-300">ต่ำกว่าแผน — แดง</span>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] dark:bg-red-950/60 dark:text-red-400 dark:border-red-800 tabular-nums">
+                &lt; 60%
+              </span>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2.5">
+              <span id="stat-red-count" class="text-3xl font-bold text-[#B91C1C] dark:text-red-400 tabular-nums">0</span>
+              <span class="text-sm text-slate-500 dark:text-slate-400">ตัวชี้วัด</span>
+            </div>
+            <div class="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>สัดส่วนต่อทั้งหมด</span>
+              <span id="stat-red-share" class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">0%</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Editable Executive Summary Card -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/80">
+            <div class="flex items-center gap-2.5">
+              <span class="w-1.5 h-5 rounded-full bg-gold"></span>
+              <h3 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+                1. บทสรุปสำหรับผู้บริหาร
+              </h3>
+              <span class="text-xs px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium">
+                ไม่เกิน 5 บรรทัด
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                id="auto-summary-btn"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-navy dark:text-gold bg-navy-soft dark:bg-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-600 transition-colors"
+              >
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>สร้างสรุปอัตโนมัติ</span>
+              </button>
+              <button
+                id="toggle-edit-summary-btn"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              >
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                <span>แก้ไขข้อความ</span>
+              </button>
+            </div>
+          </div>
+          <div class="p-5">
+            <!-- Read Mode -->
+            <div id="exec-summary-display" class="text-slate-700 dark:text-slate-200 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line tabular-nums"></div>
+
+            <!-- Edit Mode -->
+            <div id="exec-summary-editor-wrap" class="hidden space-y-2.5">
+              <textarea
+                id="exec-summary-textarea"
+                rows="5"
+                class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-3 text-sm sm:text-[15px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+                placeholder="พิมพ์บทสรุปสำหรับผู้บริหาร (ไม่เกิน 5 บรรทัด)..."
+              ></textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span id="summary-line-counter" class="text-slate-500 dark:text-slate-400 tabular-nums">จำนวนบรรทัด: 0 / 5</span>
+                <div class="flex items-center gap-2">
+                  <button
+                    id="cancel-summary-btn"
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    id="save-summary-btn"
+                    type="button"
+                    class="px-3.5 py-1.5 rounded-lg bg-navy hover:bg-navy-dark text-white font-medium"
+                  >
+                    บันทึกบทสรุป
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISUAL ANALYTICS ROW (2-Column Responsive Layout) -->
+      <section aria-label="แผนภูมิวิเคราะห์ผลตัวชี้วัด" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left (wider): Horizontal Bar Chart -->
+        <div class="lg:col-span-8 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm flex flex-col">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">
+                เปรียบเทียบร้อยละผลสะสมรายตัวชี้วัด
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                เส้นประอ้างอิงที่ 60% (เกณฑ์เฝ้าระวัง) และ 75% (เกณฑ์เป้าหมายไตรมาส 3)
+              </p>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-[#15803D]"></span> เขียว
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-[#D97706]"></span> เหลือง
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-[#DC2626]"></span> แดง
+              </span>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-[300px] sm:min-h-[340px] w-full">
+            <canvas id="kpi-bar-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Right: Doughnut Chart -->
+        <div class="lg:col-span-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">
+              สัดส่วนสถานะตัวชี้วัด
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              จำแนกตามเกณฑ์ผลสะสม ณ สิ้นไตรมาส
+            </p>
+          </div>
+
+          <div class="relative my-4 h-[210px] flex items-center justify-center">
+            <canvas id="kpi-doughnut-chart"></canvas>
+            <!-- Center Total Count -->
+            <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span id="doughnut-center-total" class="text-3xl font-bold text-slate-900 dark:text-white tabular-nums leading-none">0</span>
+              <span class="text-xs text-slate-500 dark:text-slate-400 mt-1">ตัวชี้วัด</span>
+            </div>
+          </div>
+
+          <!-- Clean Structured Legend -->
+          <div class="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-700/80 text-sm">
+            <div class="flex items-center justify-between">
+              <span class="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#15803D]"></span>
+                เขียว (เป็นไปตามแผน)
+              </span>
+              <span id="legend-green" class="font-semibold text-slate-900 dark:text-white tabular-nums">0 (0%)</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span>
+                เหลือง (ต้องเฝ้าระวัง)
+              </span>
+              <span id="legend-yellow" class="font-semibold text-slate-900 dark:text-white tabular-nums">0 (0%)</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#DC2626]"></span>
+                แดง (ต่ำกว่าแผน)
+              </span>
+              <span id="legend-red" class="font-semibold text-slate-900 dark:text-white tabular-nums">0 (0%)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: ผลรายตัวชี้วัด (Detailed KPI Table) -->
+      <section aria-labelledby="section-2-title" id="section-kpi-table" class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <!-- Table Header & Controls -->
+        <div class="p-5 border-b border-slate-200 dark:border-slate-700 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-gold-dark dark:text-gold">
+                ส่วนที่ 2 • รายละเอียดผลการดำเนินงาน
+              </span>
+              <h2 id="section-2-title" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mt-0.5">
+                2. ผลรายตัวชี้วัด
+              </h2>
+            </div>
+            <div id="table-result-count" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+              แสดง 0 จาก 0 ตัวชี้วัด
+            </div>
+          </div>
+
+          <!-- Search, Status Tabs, Sort -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <!-- Status Filter Tabs -->
+            <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 self-start" role="tablist" aria-label="กรองตามสถานะ">
+              <button type="button" data-status-tab="all" class="status-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors">
+                ทั้งหมด
+              </button>
+              <button type="button" data-status-tab="green" class="status-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors">
+                เขียว
+              </button>
+              <button type="button" data-status-tab="yellow" class="status-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors">
+                เหลือง
+              </button>
+              <button type="button" data-status-tab="red" class="status-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors">
+                แดง
+              </button>
+            </div>
+
+            <!-- Search & Sort -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div class="relative flex-1 sm:w-64">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  id="kpi-search-input"
+                  type="text"
+                  placeholder="ค้นหาชื่อตัวชี้วัด หรือหน่วยงาน..."
+                  class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+                />
+              </div>
+
+              <label for="kpi-sort-select" class="sr-only">เรียงลำดับ</label>
+              <select
+                id="kpi-sort-select"
+                class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold cursor-pointer"
+              >
+                <option value="pct-desc">เรียงตาม: ร้อยละมากไปน้อย</option>
+                <option value="pct-asc">เรียงตาม: ร้อยละน้อยไปมาก</option>
+                <option value="name-asc">เรียงตาม: ชื่อตัวชี้วัด (ก-ฮ)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Responsive Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                <th class="py-3.5 px-5 min-w-[280px]">ตัวชี้วัด</th>
+                <th class="py-3.5 px-4 text-right whitespace-nowrap">เป้าหมาย</th>
+                <th class="py-3.5 px-4 text-right whitespace-nowrap">ผลสะสม</th>
+                <th class="py-3.5 px-4 min-w-[170px]">ร้อยละของเป้า</th>
+                <th class="py-3.5 px-4 text-center whitespace-nowrap">สถานะ</th>
+                <th class="py-3.5 px-5 text-right whitespace-nowrap">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="kpi-table-body" class="divide-y divide-slate-100 dark:divide-slate-700/70 text-sm">
+              <!-- Populated by JavaScript -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="kpi-table-empty" class="hidden py-12 px-5 text-center">
+          <div class="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center mx-auto mb-3 text-slate-400">
+            <i data-lucide="inbox" class="w-5 h-5"></i>
+          </div>
+          <p class="text-sm font-medium text-slate-700 dark:text-slate-200">ไม่พบตัวชี้วัดที่ตรงกับเงื่อนไขการค้นหา</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">ลองปรับคำค้นหาหรือเลือกดูสถานะทั้งหมด</p>
+        </div>
+
+        <!-- Criteria Footer Note -->
+        <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-700 flex items-start gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+          <i data-lucide="info" class="w-4 h-4 text-navy dark:text-gold shrink-0 mt-0.5"></i>
+          <p class="tabular-nums">
+            เกณฑ์สถานะ ณ สิ้นไตรมาส 3: เขียว = ผลสะสมตั้งแต่ร้อยละ 75 ของเป้าหมายทั้งปีขึ้นไป | เหลือง = ร้อยละ 60–74 | แดง = ต่ำกว่าร้อยละ 60
+          </p>
+        </div>
+      </section>
+
+      <!-- SECTION 3 & 4: Two-Column / Stacked Executive Action Sections -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- SECTION 3: ตัวชี้วัดที่ต้องเร่งรัด -->
+        <section aria-labelledby="section-3-title" class="lg:col-span-7 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-gold-dark dark:text-gold">
+                ส่วนที่ 3 • การติดตามและแก้ไขปัญหา
+              </span>
+              <h2 id="section-3-title" class="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
+                3. ตัวชี้วัดที่ต้องเร่งรัด
+              </h2>
+            </div>
+            <span id="priority-count-badge" class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 tabular-nums">
+              0 รายการ
+            </span>
+          </div>
+
+          <div id="priority-list" class="p-5 space-y-4">
+            <!-- Populated by JavaScript -->
+          </div>
+
+          <div id="priority-empty" class="hidden p-8 text-center">
+            <div class="w-10 h-10 rounded-full bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400 flex items-center justify-center mx-auto mb-2.5">
+              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">ไม่มีตัวชี้วัดที่ต้องเร่งรัดในขณะนี้</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">ตัวชี้วัดทั้งหมดอยู่ในเกณฑ์สีเขียว (≥ 75%)</p>
+          </div>
+        </section>
+
+        <!-- SECTION 4: ข้อเสนอเพื่อพิจารณา (Max 3 items) -->
+        <section aria-labelledby="section-4-title" class="lg:col-span-5 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-200 dark:border-slate-700 flex items-start justify-between gap-3">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-gold-dark dark:text-gold">
+                ส่วนที่ 4 • แนวทางตัดสินใจ
+              </span>
+              <h2 id="section-4-title" class="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
+                4. ข้อเสนอเพื่อพิจารณา
+              </h2>
+            </div>
+            <span id="rec-count-badge" class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 tabular-nums">
+              0 / 3 ข้อ
+            </span>
+          </div>
+
+          <div class="p-5 space-y-4">
+            <ol id="recommendations-list" class="space-y-3">
+              <!-- Populated by JavaScript -->
+            </ol>
+
+            <!-- Add Recommendation Form (Inline) -->
+            <div id="add-rec-form-wrap" class="hidden p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <label for="new-rec-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                เพิ่มข้อเสนอเพื่อพิจารณาใหม่
+              </label>
+              <textarea
+                id="new-rec-input"
+                rows="3"
+                class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+                placeholder="ระบุข้อเสนอเชิงนโยบายหรือแนวทางเร่งรัดสำหรับผู้บริหาร..."
+              ></textarea>
+              <div class="flex items-center justify-end gap-2">
+                <button
+                  id="cancel-add-rec-btn"
+                  type="button"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  id="confirm-add-rec-btn"
+                  type="button"
+                  class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-navy hover:bg-navy-dark text-white"
+                >
+                  เพิ่มข้อเสนอ
+                </button>
+              </div>
+            </div>
+
+            <!-- Add Button & Limit Note -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <button
+                id="show-add-rec-btn"
+                type="button"
+                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-200 dark:border-slate-600 text-navy dark:text-slate-100 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+              >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>เพิ่มข้อเสนอ</span>
+              </button>
+              <span id="rec-limit-note" class="text-xs text-slate-500 dark:text-slate-400">
+                จำกัดไม่เกิน 3 ข้อตามแบบรายงาน
+              </span>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200 dark:border-slate-800 mt-4">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <p>ระบบติดตามผลการดำเนินงานตามตัวชี้วัดรายไตรมาส — ข้อมูลถูกบันทึกอัตโนมัติในเบราว์เซอร์ของคุณ</p>
+        <p>เอกสารจำลองเพื่อการฝึกอบรมเท่านั้น</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL 1: Add / Edit KPI Modal -->
+  <div id="kpi-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl w-full max-w-xl my-auto overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <h3 id="kpi-modal-title" class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+          เพิ่มตัวชี้วัดใหม่
+        </h3>
+        <button id="close-kpi-modal-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="kpi-form" class="p-6 space-y-4">
+        <input type="hidden" id="kpi-id-input" />
+
+        <div>
+          <label for="kpi-name-input" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+            ชื่อตัวชี้วัด <span class="text-red-600">*</span>
+          </label>
+          <input
+            id="kpi-name-input"
+            type="text"
+            required
+            placeholder="เช่น ร้อยละของเรื่องร้องเรียนที่ดำเนินการตรวจสอบแล้วเสร็จตามกรอบเวลา"
+            class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+          />
+        </div>
+
+        <div>
+          <label for="kpi-owner-input" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+            หน่วยงานเจ้าของตัวชี้วัด <span class="text-red-600">*</span>
+          </label>
+          <input
+            id="kpi-owner-input"
+            type="text"
+            required
+            placeholder="เช่น สำนักตรวจสอบการละเมิดสิทธิฯ"
+            class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label for="kpi-target-input" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+              เป้าหมายทั้งปี <span class="text-red-600">*</span>
+            </label>
+            <input
+              id="kpi-target-input"
+              type="number"
+              step="any"
+              min="0.01"
+              required
+              placeholder="100"
+              class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3.5 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+            />
+          </div>
+
+          <div>
+            <label for="kpi-actual-input" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+              ผลสะสม <span class="text-red-600">*</span>
+            </label>
+            <input
+              id="kpi-actual-input"
+              type="number"
+              step="any"
+              min="0"
+              required
+              placeholder="75"
+              class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3.5 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+            />
+          </div>
+
+          <div>
+            <label for="kpi-unit-input" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+              หน่วยนับ <span class="text-red-600">*</span>
+            </label>
+            <input
+              id="kpi-unit-input"
+              type="text"
+              required
+              placeholder="เรื่อง, ครั้ง, ร้อยละ"
+              class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+            />
+          </div>
+        </div>
+
+        <!-- Live Calculation Preview Box -->
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 p-3.5 flex items-center justify-between gap-4">
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">ผลการคำนวณร้อยละของเป้าอัตโนมัติ</p>
+            <p id="kpi-preview-pct" class="text-xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">0.0%</p>
+          </div>
+          <div id="kpi-preview-badge"></div>
+        </div>
+
+        <div>
+          <label for="kpi-cause-input" class="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+            สาเหตุกรณีไม่เป็นไปตามแผน <span class="text-xs font-normal text-slate-400">(ไม่บังคับ)</span>
+          </label>
+          <textarea
+            id="kpi-cause-input"
+            rows="3"
+            placeholder="หากเว้นว่างไว้ ระบบจะแสดงข้อความ 'ต้องสอบถามหน่วยงานเจ้าของตัวชี้วัด' ในส่วนที่ 3"
+            class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+          ></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-end gap-2.5">
+          <button
+            id="cancel-kpi-modal-btn"
+            type="button"
+            class="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-medium"
+          >
+            ยกเลิก
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-lg bg-navy hover:bg-navy-dark text-white text-sm font-medium shadow-sm"
+          >
+            บันทึกข้อมูลตัวชี้วัด
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Official 4-Part Report Preview & Print Modal -->
+  <div id="report-modal" class="fixed inset-0 z-50 hidden items-start justify-center bg-slate-900/60 backdrop-blur-[1px] p-3 sm:p-6 overflow-y-auto">
+    <div id="report-modal-panel" class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-4xl my-4 overflow-hidden">
+      <!-- Modal Action Header (Hidden when printing) -->
+      <div class="no-print px-6 py-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="file-text" class="w-5 h-5 text-navy dark:text-gold"></i>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">ตัวอย่างแบบรายงาน 4 ส่วน (ขนาด A4)</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="print-report-btn"
+            type="button"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-navy hover:bg-navy-dark text-white text-sm font-medium transition-colors"
+          >
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>พิมพ์ / บันทึกเป็น PDF</span>
+          </button>
+          <button
+            id="close-report-modal-btn"
+            type="button"
+            class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700"
+            aria-label="ปิดหน้าต่างรายงาน"
+          >
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Formal A4 Printable Document Area -->
+      <div id="report-printable-area" class="p-6 sm:p-10 bg-white text-slate-900 space-y-6 text-[14.5px] leading-relaxed">
+        <!-- Populated dynamically when opened -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Custom Confirmation Dialog (No browser alert/confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-full bg-[#FEF2F2] dark:bg-red-950/60 text-[#B91C1C] dark:text-red-400 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white">ยืนยันการดำเนินการ</h3>
+          <p id="confirm-message" class="text-sm text-slate-600 dark:text-slate-300 mt-1"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          id="confirm-cancel-btn"
+          type="button"
+          class="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-medium"
+        >
+          ยกเลิก
+        </button>
+        <button
+          id="confirm-ok-btn"
+          type="button"
+          class="px-4 py-2 rounded-lg bg-[#B91C1C] hover:bg-red-800 text-white text-sm font-medium"
+        >
+          ยืนยัน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Application Logic -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================
+       * 1. CONSTANTS & INITIAL SIMULATED DATA (Q3 FY 2569)
+       * ========================================================= */
+      const STORAGE_KEY = 'nhrc_kpi_dashboard_state_v1';
+      const THEME_KEY = 'nhrc_kpi_dashboard_theme_v1';
+      const MISSING_CAUSE_TEXT = 'ต้องสอบถามหน่วยงานเจ้าของตัวชี้วัด';
+      const MAX_RECOMMENDATIONS = 3;
+
+      const DEFAULT_KPIS = [
+        {
+          id: 'kpi-1',
+          name: 'ร้อยละของเรื่องร้องเรียนที่ดำเนินการตรวจสอบแล้วเสร็จตามกรอบเวลา',
+          owner: 'สำนักตรวจสอบการละเมิดสิทธิฯ',
+          target: 85,
+          actual: 72,
+          unit: 'ร้อยละ',
+          cause: '',
+        },
+        {
+          id: 'kpi-2',
+          name: 'จำนวนข้อเสนอแนะเชิงนโยบายและกฎหมายที่เสนอต่อคณะรัฐมนตรีและหน่วยงาน',
+          owner: 'สำนักนโยบายและยุทธศาสตร์',
+          target: 20,
+          actual: 16,
+          unit: 'เรื่อง',
+          cause: '',
+        },
+        {
+          id: 'kpi-3',
+          name: 'จำนวนกิจกรรมส่งเสริมและสร้างความตระหนักรู้ด้านสิทธิมนุษยชนในภูมิภาค',
+          owner: 'สำนักส่งเสริมการเคารพสิทธิฯ',
+          target: 40,
+          actual: 34,
+          unit: 'ครั้ง',
+          cause: '',
+        },
+        {
+          id: 'kpi-4',
+          name: 'จำนวนรายงานสถานการณ์สิทธิมนุษยชนและงานวิจัยที่เผยแพร่สู่สาธารณะ',
+          owner: 'กลุ่มงานวิจัยและวิชาการ',
+          target: 12,
+          actual: 9,
+          unit: 'เรื่อง',
+          cause: '',
+        },
+        {
+          id: 'kpi-5',
+          name: 'จำนวนหน่วยงานภาครัฐและเอกชนที่เข้าร่วมเครือข่ายเฝ้าระวังสิทธิฯ',
+          owner: 'สำนักเครือข่ายและประสานงาน',
+          target: 50,
+          actual: 34,
+          unit: 'แห่ง',
+          cause: 'อยู่ระหว่างรอการตอบรับบันทึกข้อตกลงความร่วมมือจากหน่วยงานระดับจังหวัด',
+        },
+        {
+          id: 'kpi-6',
+          name: 'ร้อยละความคืบหน้าการพัฒนาระบบฐานข้อมูลสิทธิมนุษยชนดิจิทัล',
+          owner: 'ศูนย์เทคโนโลยีสารสนเทศ',
+          target: 100,
+          actual: 62,
+          unit: 'ร้อยละ',
+          cause: 'ปรับแก้ขอบเขตการเชื่อมโยงข้อมูลกับหน่วยงานภายนอกทำให้เลื่อนกำหนดทดสอบระบบ',
+        },
+        {
+          id: 'kpi-7',
+          name: 'จำนวนโครงการฝึกอบรมเชิงปฏิบัติการด้านการประเมินผลกระทบสิทธิมนุษยชน (HRIA)',
+          owner: 'สำนักพัฒนาศักยภาพ',
+          target: 15,
+          actual: 8,
+          unit: 'รุ่น',
+          cause: 'รอการอนุมัติปรับแผนงบประมาณและกำหนดการวิทยากรผู้เชี่ยวชาญ',
+        },
+        {
+          id: 'kpi-8',
+          name: 'จำนวนการลงพื้นที่ติดตามการปฏิบัติตามข้อเสนอแนะของหน่วยงานรัฐ',
+          owner: 'สำนักเฝ้าระวังและติดตามผล',
+          target: 30,
+          actual: 14,
+          unit: 'ครั้ง',
+          cause: '',
+        },
+      ];
+
+      const DEFAULT_RECOMMENDATIONS = [
+        'มอบหมายรองเลขาธิการกำกับติดตามตัวชี้วัดสถานะสีแดงทั้ง 2 รายการเป็นรายเดือน พร้อมกำหนดแผนเร่งรัดการดำเนินงานให้แล้วเสร็จภายในไตรมาสที่ 4',
+        'ให้สำนักเฝ้าระวังและติดตามผลชี้แจงสาเหตุความล่าช้าและแผนการลงพื้นที่ติดตามข้อเสนอแนะภายใน 7 วันทำการ เพื่อปรับตารางปฏิบัติงานร่วมกับหน่วยงานภูมิภาค',
+        'เร่งรัดการอนุมัติปรับแผนงบประมาณโครงการอบรม HRIA และการลงนามความร่วมมือระดับจังหวัด เพื่อให้บรรลุเป้าหมายรวมทั้งปีไม่น้อยกว่าร้อยละ 85',
+      ];
+
+      function createDefaultState() {
+        return {
+          quarter: '3',
+          fiscalYear: '2569',
+          kpis: JSON.parse(JSON.stringify(DEFAULT_KPIS)),
+          recommendations: [...DEFAULT_RECOMMENDATIONS],
+          customSummary: null, // null means auto-generate
+          noticeDismissed: false,
+        };
+      }
+
+      /* =========================================================
+       * 2. STATE MANAGEMENT & PERSISTENCE
+       * ========================================================= */
+      let state = loadState();
+      let uiFilter = {
+        status: 'all', // 'all' | 'green' | 'yellow' | 'red'
+        search: '',
+        sort: 'pct-desc', // 'pct-desc' | 'pct-asc' | 'name-asc'
+      };
+      let barChartInstance = null;
+      let doughnutChartInstance = null;
+      let pendingConfirmCallback = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed.kpis)) return createDefaultState();
+          return {
+            quarter: parsed.quarter || '3',
+            fiscalYear: parsed.fiscalYear || '2569',
+            kpis: parsed.kpis,
+            recommendations: Array.isArray(parsed.recommendations)
+              ? parsed.recommendations.slice(0, MAX_RECOMMENDATIONS)
+              : [...DEFAULT_RECOMMENDATIONS],
+            customSummary: typeof parsed.customSummary === 'string' ? parsed.customSummary : null,
+            noticeDismissed: Boolean(parsed.noticeDismissed),
+          };
+        } catch (err) {
+          console.error('Failed to load state:', err);
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('Failed to save state:', err);
+        }
+      }
+
+      /* =========================================================
+       * 3. CORE CALCULATION & FORMATTING HELPERS
+       * ========================================================= */
+      function calculatePct(actual, target) {
+        const t = Number(target);
+        const a = Number(actual);
+        if (!Number.isFinite(t) || t <= 0 || !Number.isFinite(a)) return 0;
+        return (a / t) * 100;
+      }
+
+      function getStatusFromPct(pct) {
+        if (pct >= 75) return 'green';
+        if (pct >= 60) return 'yellow';
+        return 'red';
+      }
+
+      function getStatusMeta(status) {
+        switch (status) {
+          case 'green':
+            return {
+              key: 'green',
+              label: 'เขียว',
+              desc: 'เป็นไปตามแผน',
+              badgeClass:
+                'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0] dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800',
+              barColor: '#15803D',
+              barBgClass: 'bg-[#15803D]',
+            };
+          case 'yellow':
+            return {
+              key: 'yellow',
+              label: 'เหลือง',
+              desc: 'ต้องเฝ้าระวัง',
+              badgeClass:
+                'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A] dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800',
+              barColor: '#D97706',
+              barBgClass: 'bg-[#D97706]',
+            };
+          default:
+            return {
+              key: 'red',
+              label: 'แดง',
+              desc: 'ต่ำกว่าแผน',
+              badgeClass:
+                'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA] dark:bg-red-950/60 dark:text-red-400 dark:border-red-800',
+              barColor: '#DC2626',
+              barBgClass: 'bg-[#DC2626]',
+            };
+        }
+      }
+
+      function formatNumber(val) {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return '0';
+        return Number.isInteger(num) ? num.toLocaleString('th-TH') : num.toLocaleString('th-TH', { maximumFractionDigits: 2 });
+      }
+
+      function formatPct(pct) {
+        return Number(pct).toFixed(1) + '%';
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getEnrichedKpis() {
+        return state.kpis.map((item) => {
+          const pct = calculatePct(item.actual, item.target);
+          const status = getStatusFromPct(pct);
+          return { ...item, pct, status };
+        });
+      }
+
+      function generateAutoExecutiveSummary(enriched) {
+        const total = enriched.length;
+        const green = enriched.filter((k) => k.status === 'green').length;
+        const yellow = enriched.filter((k) => k.status === 'yellow').length;
+        const red = enriched.filter((k) => k.status === 'red').length;
+        const avgPct = total > 0 ? enriched.reduce((sum, k) => sum + k.pct, 0) / total : 0;
+        const urgentCount = yellow + red;
+
+        const lines = [
+          `ภาพรวมผลการดำเนินงานประจำไตรมาสที่ ${state.quarter} ปีงบประมาณ พ.ศ. ${state.fiscalYear} จากตัวชี้วัดทั้งหมด ${total} ตัวชี้วัด มีผลสัมฤทธิ์เฉลี่ยสะสมร้อยละ ${avgPct.toFixed(1)} ของเป้าหมายทั้งปี`,
+          `จำแนกตามเกณฑ์สถานะ: เป็นไปตามแผน (สีเขียว ≥ 75%) จำนวน ${green} ตัวชี้วัด | ต้องเฝ้าระวัง (สีเหลือง 60–74%) จำนวน ${yellow} ตัวชี้วัด | ต่ำกว่าแผน (สีแดง < 60%) จำนวน ${red} ตัวชี้วัด`,
+        ];
+
+        if (urgentCount > 0) {
+          lines.push(
+            `ทั้งนี้ มีตัวชี้วัดที่ต้องเร่งรัดและติดตามอย่างใกล้ชิดจำนวน ${urgentCount} ตัวชี้วัด เพื่อให้สามารถบรรลุเป้าหมายทั้งปีได้ภายในสิ้นปีงบประมาณ`
+          );
+        } else if (total > 0) {
+          lines.push(`ตัวชี้วัดทั้งหมดอยู่ในเกณฑ์เป็นไปตามแผนที่กำหนด โดยควรรักษามาตรฐานการดำเนินงานต่อเนื่องในไตรมาสถัดไป`);
+        }
+
+        return lines.join('\n');
+      }
+
+      function showToast(message) {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className =
+          'pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium shadow-lg border border-slate-700 dark:border-slate-300 transition-all duration-200';
+        toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-gold shrink-0"></span><span>${escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          setTimeout(() => toast.remove(), 220);
+        }, 2600);
+      }
+
+      /* =========================================================
+       * 4. THEME MANAGEMENT (LIGHT / DARK)
+       * ========================================================= */
+      function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        renderCharts(getEnrichedKpis());
+      }
+
+      /* =========================================================
+       * 5. CHART.JS CUSTOM PLUGIN FOR 60% & 75% REFERENCE LINES
+       * ========================================================= */
+      const referenceLinesPlugin = {
+        id: 'referenceLinesPlugin',
+        afterDatasetsDraw(chart) {
+          const { ctx, chartArea, scales } = chart;
+          if (!chartArea || !scales.x) return;
+          const xScale = scales.x;
+          const isDark = document.documentElement.classList.contains('dark');
+
+          const thresholds = [
+            { value: 60, label: '60% เฝ้าระวัง', color: isDark ? '#FBBF24' : '#B45309' },
+            { value: 75, label: '75% เป้าหมาย Q3', color: isDark ? '#34D399' : '#15803D' },
+          ];
+
+          ctx.save();
+          thresholds.forEach((t) => {
+            const xPos = xScale.getPixelForValue(t.value);
+            if (xPos < chartArea.left || xPos > chartArea.right) return;
+
+            // Vertical dashed line
+            ctx.beginPath();
+            ctx.setLineDash([5, 4]);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = t.color;
+            ctx.moveTo(xPos, chartArea.top);
+            ctx.lineTo(xPos, chartArea.bottom);
+            ctx.stroke();
+
+            // Clean top label
+            ctx.setLineDash([]);
+            ctx.font = '600 11px "Bai Jamjuree", sans-serif';
+            ctx.fillStyle = t.color;
+            ctx.textAlign = t.value === 60 ? 'right' : 'left';
+            const offset = t.value === 60 ? -5 : 5;
+            ctx.fillText(t.label, xPos + offset, chartArea.top - 8);
+          });
+          ctx.restore();
+        },
+      };
+
+      /* =========================================================
+       * 6. RENDERING FUNCTIONS
+       * ========================================================= */
+      function renderAll() {
+        const enriched = getEnrichedKpis();
+
+        // Notice bar
+        const noticeBar = document.getElementById('notice-bar');
+        noticeBar.classList.toggle('hidden', state.noticeDismissed);
+
+        // Period selectors & subtitle
+        document.getElementById('quarter-select').value = state.quarter;
+        document.getElementById('year-select').value = state.fiscalYear;
+        document.getElementById('period-subtitle').textContent = `ประจำไตรมาสที่ ${state.quarter} ปีงบประมาณ พ.ศ. ${state.fiscalYear}`;
+
+        renderSummarySection(enriched);
+        renderCharts(enriched);
+        renderTable(enriched);
+        renderPrioritySection(enriched);
+        renderRecommendationsSection();
+
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+      }
+
+      function renderSummarySection(enriched) {
+        const total = enriched.length;
+        const green = enriched.filter((k) => k.status === 'green').length;
+        const yellow = enriched.filter((k) => k.status === 'yellow').length;
+        const red = enriched.filter((k) => k.status === 'red').length;
+        const avgPct = total > 0 ? enriched.reduce((sum, k) => sum + k.pct, 0) / total : 0;
+
+        document.getElementById('stat-total-count').textContent = total;
+        document.getElementById('stat-avg-pct').textContent = formatPct(avgPct);
+
+        document.getElementById('stat-green-count').textContent = green;
+        document.getElementById('stat-green-share').textContent = total > 0 ? Math.round((green / total) * 100) + '%' : '0%';
+
+        document.getElementById('stat-yellow-count').textContent = yellow;
+        document.getElementById('stat-yellow-share').textContent = total > 0 ? Math.round((yellow / total) * 100) + '%' : '0%';
+
+        document.getElementById('stat-red-count').textContent = red;
+        document.getElementById('stat-red-share').textContent = total > 0 ? Math.round((red / total) * 100) + '%' : '0%';
+
+        // Highlight active filter card
+        document.querySelectorAll('.summary-card').forEach((card) => {
+          const cardFilter = card.getAttribute('data-filter-card');
+          const isActive = uiFilter.status === cardFilter;
+          card.classList.toggle('ring-2', isActive);
+          card.classList.toggle('ring-navy', isActive);
+          card.classList.toggle('dark:ring-gold', isActive);
+        });
+
+        // Executive Summary Text
+        const summaryText =
+          state.customSummary !== null && state.customSummary.trim() !== ''
+            ? state.customSummary
+            : generateAutoExecutiveSummary(enriched);
+        document.getElementById('exec-summary-display').textContent = summaryText;
+      }
+
+      function renderCharts(enriched) {
+        const isDark = document.documentElement.classList.contains('dark');
+        const textColor = isDark ? '#CBD5E1' : '#334155';
+        const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.25)';
+
+        // 1. Horizontal Bar Chart
+        const sortedForBar = [...enriched].sort((a, b) => b.pct - a.pct);
+        const barLabels = sortedForBar.map((k, idx) => {
+          const shortName = k.name.length > 34 ? k.name.slice(0, 34) + '…' : k.name;
+          return `${idx + 1}. ${shortName}`;
+        });
+        const barValues = sortedForBar.map((k) => Number(k.pct.toFixed(1)));
+        const barColors = sortedForBar.map((k) => getStatusMeta(k.status).barColor);
+        const maxVal = Math.max(100, ...barValues.map((v) => Math.ceil(v / 10) * 10));
+
+        const barCtx = document.getElementById('kpi-bar-chart').getContext('2d');
+        if (barChartInstance) barChartInstance.destroy();
+
+        barChartInstance = new Chart(barCtx, {
+          type: 'bar',
+          data: {
+            labels: barLabels,
+            datasets: [
+              {
+                label: 'ร้อยละของเป้า',
+                data: barValues,
+                backgroundColor: barColors,
+                borderRadius: 4,
+                barThickness: 18,
+                maxBarThickness: 22,
+              },
+            ],
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: {
+              padding: { top: 24, right: 16, left: 4, bottom: 0 },
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: isDark ? '#0F172A' : '#1B365D',
+                titleFont: { family: 'Bai Jamjuree', size: 13, weight: '600' },
+                bodyFont: { family: 'Bai Jamjuree', size: 13 },
+                padding: 10,
+                cornerRadius: 8,
+                callbacks: {
+                  title(items) {
+                    const idx = items[0].dataIndex;
+                    return sortedForBar[idx]?.name || '';
+                  },
+                  label(item) {
+                    const kpi = sortedForBar[item.dataIndex];
+                    const meta = getStatusMeta(kpi.status);
+                    return ` ผลสะสม: ${formatNumber(kpi.actual)} / ${formatNumber(kpi.target)} ${kpi.unit} (${formatPct(kpi.pct)} — ${meta.label})`;
+                  },
+                },
+              },
+            },
+            scales: {
+              x: {
+                min: 0,
+                max: maxVal,
+                grid: { color: gridColor },
+                border: { display: false },
+                ticks: {
+                  color: textColor,
+                  font: { family: 'Bai Jamjuree', size: 12 },
+                  callback: (val) => val + '%',
+                },
+              },
+              y: {
+                grid: { display: false },
+                border: { display: false },
+                ticks: {
+                  color: textColor,
+                  font: { family: 'Bai Jamjuree', size: 12, weight: '500' },
+                },
+              },
+            },
+          },
+          plugins: [referenceLinesPlugin],
+        });
+
+        // 2. Doughnut Chart
+        const total = enriched.length;
+        const green = enriched.filter((k) => k.status === 'green').length;
+        const yellow = enriched.filter((k) => k.status === 'yellow').length;
+        const red = enriched.filter((k) => k.status === 'red').length;
+
+        document.getElementById('doughnut-center-total').textContent = total;
+        document.getElementById('legend-green').textContent = `${green} (${total > 0 ? Math.round((green / total) * 100) : 0}%)`;
+        document.getElementById('legend-yellow').textContent = `${yellow} (${total > 0 ? Math.round((yellow / total) * 100) : 0}%)`;
+        document.getElementById('legend-red').textContent = `${red} (${total > 0 ? Math.round((red / total) * 100) : 0}%)`;
+
+        const doughnutCtx = document.getElementById('kpi-doughnut-chart').getContext('2d');
+        if (doughnutChartInstance) doughnutChartInstance.destroy();
+
+        doughnutChartInstance = new Chart(doughnutCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['เขียว (เป็นไปตามแผน)', 'เหลือง (ต้องเฝ้าระวัง)', 'แดง (ต่ำกว่าแผน)'],
+            datasets: [
+              {
+                data: total > 0 ? [green, yellow, red] : [0, 0, 0],
+                backgroundColor: ['#15803D', '#D97706', '#DC2626'],
+                borderColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderWidth: 3,
+                hoverOffset: 4,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '72%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: isDark ? '#0F172A' : '#1B365D',
+                titleFont: { family: 'Bai Jamjuree', size: 13 },
+                bodyFont: { family: 'Bai Jamjuree', size: 13 },
+                padding: 10,
+                cornerRadius: 8,
+                callbacks: {
+                  label(item) {
+                    const count = item.raw;
+                    const share = total > 0 ? ((count / total) * 100).toFixed(1) : '0.0';
+                    return ` ${count} ตัวชี้วัด (${share}%)`;
+                  },
+                },
+              },
+            },
+          },
+        });
+      }
+
+      function renderTable(enriched) {
+        // Update status filter tab styling
+        document.querySelectorAll('.status-tab').forEach((btn) => {
+          const tabVal = btn.getAttribute('data-status-tab');
+          const active = uiFilter.status === tabVal;
+          if (active) {
+            btn.className =
+              'status-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold bg-white dark:bg-slate-700 text-navy dark:text-white shadow-sm transition-colors';
+          } else {
+            btn.className =
+              'status-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors';
+          }
+        });
+
+        // Filter
+        const q = uiFilter.search.trim().toLowerCase();
+        let filtered = enriched.filter((item) => {
+          if (uiFilter.status !== 'all' && item.status !== uiFilter.status) return false;
+          if (q) {
+            const matchName = item.name.toLowerCase().includes(q);
+            const matchOwner = (item.owner || '').toLowerCase().includes(q);
+            return matchName || matchOwner;
+          }
+          return true;
+        });
+
+        // Sort
+        if (uiFilter.sort === 'pct-desc') {
+          filtered.sort((a, b) => b.pct - a.pct);
+        } else if (uiFilter.sort === 'pct-asc') {
+          filtered.sort((a, b) => a.pct - b.pct);
+        } else if (uiFilter.sort === 'name-asc') {
+          filtered.sort((a, b) => a.name.localeCompare(b.name, 'th'));
+        }
+
+        document.getElementById('table-result-count').textContent = `แสดง ${filtered.length} จาก ${enriched.length} ตัวชี้วัด`;
+
+        const tbody = document.getElementById('kpi-table-body');
+        const emptyEl = document.getElementById('kpi-table-empty');
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+        tbody.innerHTML = filtered
+          .map((item) => {
+            const meta = getStatusMeta(item.status);
+            const barWidth = Math.min(100, Math.max(0, item.pct));
+            return `
+              <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-700/30 transition-colors">
+                <td class="py-4 px-5 align-top">
+                  <div class="font-medium text-slate-900 dark:text-white leading-snug">${escapeHtml(item.name)}</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtml(item.owner || '-')}</div>
+                </td>
+                <td class="py-4 px-4 text-right align-top whitespace-nowrap tabular-nums">
+                  <span class="font-medium text-slate-800 dark:text-slate-200">${formatNumber(item.target)}</span>
+                  <span class="text-xs text-slate-500 dark:text-slate-400 ml-1">${escapeHtml(item.unit)}</span>
+                </td>
+                <td class="py-4 px-4 text-right align-top whitespace-nowrap tabular-nums">
+                  <span class="font-semibold text-slate-900 dark:text-white">${formatNumber(item.actual)}</span>
+                  <span class="text-xs text-slate-500 dark:text-slate-400 ml-1">${escapeHtml(item.unit)}</span>
+                </td>
+                <td class="py-4 px-4 align-top">
+                  <div class="flex items-center justify-between text-xs mb-1.5">
+                    <span class="font-bold text-slate-900 dark:text-white tabular-nums">${formatPct(item.pct)}</span>
+                    <span class="text-slate-400 tabular-nums">เป้า Q3: 75%</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden relative">
+                    <div class="h-full rounded-full ${meta.barBgClass} transition-all duration-300" style="width: ${barWidth}%"></div>
+                  </div>
+                </td>
+                <td class="py-4 px-4 text-center align-top whitespace-nowrap">
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border ${meta.badgeClass}">
+                    ${meta.label}
+                  </span>
+                </td>
+                <td class="py-4 px-5 text-right align-top whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-edit-kpi="${item.id}"
+                      title="แก้ไขตัวชี้วัด"
+                      class="p-2 rounded-lg text-slate-500 hover:text-navy dark:text-slate-400 dark:hover:text-gold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                      aria-label="แก้ไขตัวชี้วัด"
+                    >
+                      <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </button>
+                    <button
+                      type="button"
+                      data-delete-kpi="${item.id}"
+                      title="ลบตัวชี้วัด"
+                      class="p-2 rounded-lg text-slate-500 hover:text-[#B91C1C] dark:text-slate-400 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                      aria-label="ลบตัวชี้วัด"
+                    >
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      function renderPrioritySection(enriched) {
+        const urgent = enriched
+          .filter((k) => k.status === 'yellow' || k.status === 'red')
+          .sort((a, b) => a.pct - b.pct);
+
+        document.getElementById('priority-count-badge').textContent = `${urgent.length} รายการ`;
+
+        const listEl = document.getElementById('priority-list');
+        const emptyEl = document.getElementById('priority-empty');
+
+        if (urgent.length === 0) {
+          listEl.innerHTML = '';
+          listEl.classList.add('hidden');
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+        listEl.classList.remove('hidden');
+
+        listEl.innerHTML = urgent
+          .map((item) => {
+            const meta = getStatusMeta(item.status);
+            const gap = Math.max(0, 75 - item.pct).toFixed(1);
+            const hasCause = item.cause && item.cause.trim() !== '';
+
+            return `
+              <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40 p-4 space-y-3" data-priority-card="${item.id}">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${meta.badgeClass}">
+                        ${meta.label} (${meta.desc})
+                      </span>
+                      <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                        ผลสะสม ${formatPct(item.pct)}
+                      </span>
+                      <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        • ห่างเกณฑ์ 75% อีก ${gap}%
+                      </span>
+                    </div>
+                    <h4 class="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                      ${escapeHtml(item.name)}
+                    </h4>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      หน่วยงาน: ${escapeHtml(item.owner || '-')}
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Cause Display / Inline Editor -->
+                <div class="pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">สาเหตุ / ปัญหาอุปสรรค</span>
+                    <button
+                      type="button"
+                      data-inline-cause-edit="${item.id}"
+                      class="inline-flex items-center gap-1 text-xs font-medium text-navy dark:text-gold hover:underline"
+                    >
+                      <i data-lucide="pencil" class="w-3 h-3"></i>
+                      <span>ระบุ/แก้ไขสาเหตุ</span>
+                    </button>
+                  </div>
+
+                  <div data-cause-view="${item.id}">
+                    ${
+                      hasCause
+                        ? `<p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(item.cause)}</p>`
+                        : `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-200/70 dark:bg-slate-800 border border-slate-300/70 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300">
+                             <i data-lucide="help-circle" class="w-3.5 h-3.5 text-slate-500"></i>
+                             <span>${MISSING_CAUSE_TEXT}</span>
+                           </div>`
+                    }
+                  </div>
+
+                  <div data-cause-editor="${item.id}" class="hidden space-y-2 mt-1">
+                    <textarea
+                      rows="2"
+                      data-cause-input="${item.id}"
+                      class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30 focus:border-navy dark:focus:border-gold"
+                      placeholder="ระบุสาเหตุ (หากเว้นว่างจะแสดง '${MISSING_CAUSE_TEXT}')"
+                    >${escapeHtml(item.cause || '')}</textarea>
+                    <div class="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        data-cause-cancel="${item.id}"
+                        class="px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="button"
+                        data-cause-save="${item.id}"
+                        class="px-3 py-1 rounded-md text-xs font-medium bg-navy hover:bg-navy-dark text-white"
+                      >
+                        บันทึกสาเหตุ
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function renderRecommendationsSection() {
+        const recs = state.recommendations;
+        document.getElementById('rec-count-badge').textContent = `${recs.length} / ${MAX_RECOMMENDATIONS} ข้อ`;
+
+        const listEl = document.getElementById('recommendations-list');
+        if (recs.length === 0) {
+          listEl.innerHTML = `
+            <li class="p-4 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-center text-sm text-slate-500 dark:text-slate-400">
+              ยังไม่มีข้อเสนอเพื่อพิจารณา กดปุ่ม "เพิ่มข้อเสนอ" ด้านล่าง
+            </li>
+          `;
+        } else {
+          listEl.innerHTML = recs
+            .map(
+              (text, idx) => `
+              <li class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40 p-3.5">
+                <div class="flex items-start gap-3">
+                  <span class="w-6 h-6 rounded-md bg-navy text-white dark:bg-gold dark:text-slate-950 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                    ${idx + 1}
+                  </span>
+                  <div class="flex-1 min-w-0">
+                    <div data-rec-view="${idx}">
+                      <p class="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">${escapeHtml(text)}</p>
+                      <div class="flex items-center gap-3 mt-2">
+                        <button type="button" data-rec-edit="${idx}" class="text-xs font-medium text-navy dark:text-gold hover:underline">
+                          แก้ไข
+                        </button>
+                        <button type="button" data-rec-delete="${idx}" class="text-xs font-medium text-slate-500 hover:text-[#B91C1C] dark:text-slate-400 dark:hover:text-red-400">
+                          ลบ
+                        </button>
+                      </div>
+                    </div>
+
+                    <div data-rec-editor="${idx}" class="hidden space-y-2">
+                      <textarea
+                        rows="3"
+                        data-rec-input="${idx}"
+                        class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 p-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 dark:focus:ring-gold/30"
+                      >${escapeHtml(text)}</textarea>
+                      <div class="flex items-center justify-end gap-2">
+                        <button type="button" data-rec-cancel="${idx}" class="px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300">
+                          ยกเลิก
+                        </button>
+                        <button type="button" data-rec-save="${idx}" class="px-3 py-1 rounded-md text-xs font-medium bg-navy hover:bg-navy-dark text-white">
+                          บันทึก
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            `
+            )
+            .join('');
+        }
+
+        const addBtn = document.getElementById('show-add-rec-btn');
+        const atLimit = recs.length >= MAX_RECOMMENDATIONS;
+        addBtn.disabled = atLimit;
+        if (atLimit) {
+          document.getElementById('add-rec-form-wrap').classList.add('hidden');
+        }
+      }
+
+      /* =========================================================
+       * 7. OFFICIAL 4-PART REPORT GENERATOR
+       * ========================================================= */
+      function renderOfficialReport() {
+        const enriched = getEnrichedKpis();
+        const summaryText =
+          state.customSummary !== null && state.customSummary.trim() !== ''
+            ? state.customSummary
+            : generateAutoExecutiveSummary(enriched);
+
+        const urgent = enriched
+          .filter((k) => k.status === 'yellow' || k.status === 'red')
+          .sort((a, b) => a.pct - b.pct);
+
+        const tableRowsHtml = enriched
+          .map((item, idx) => {
+            const meta = getStatusMeta(item.status);
+            return `
+              <tr class="border-b border-slate-200">
+                <td class="py-2.5 px-3 align-top">
+                  <div class="font-medium text-slate-900">${idx + 1}. ${escapeHtml(item.name)}</div>
+                  <div class="text-xs text-slate-500">${escapeHtml(item.owner || '-')}</div>
+                </td>
+                <td class="py-2.5 px-3 text-right align-top whitespace-nowrap tabular-nums">${formatNumber(item.target)} ${escapeHtml(item.unit)}</td>
+                <td class="py-2.5 px-3 text-right align-top whitespace-nowrap tabular-nums">${formatNumber(item.actual)} ${escapeHtml(item.unit)}</td>
+                <td class="py-2.5 px-3 text-right align-top whitespace-nowrap font-semibold tabular-nums">${formatPct(item.pct)}</td>
+                <td class="py-2.5 px-3 text-center align-top whitespace-nowrap">
+                  <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold border ${meta.badgeClass.split(' ').filter((c) => !c.startsWith('dark:')).join(' ')}">
+                    ${meta.label}
+                  </span>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        const urgentHtml =
+          urgent.length === 0
+            ? `<p class="text-slate-600">ไม่มีตัวชี้วัดที่ต้องเร่งรัด (ตัวชี้วัดทั้งหมดอยู่ในเกณฑ์สีเขียว ≥ 75%)</p>`
+            : `<ul class="space-y-2.5 list-disc pl-5">
+                ${urgent
+                  .map((item) => {
+                    const meta = getStatusMeta(item.status);
+                    const causeText = item.cause && item.cause.trim() !== '' ? item.cause : MISSING_CAUSE_TEXT;
+                    return `
+                      <li class="print-break-avoid">
+                        <span class="font-semibold text-slate-900">${escapeHtml(item.name)}</span>
+                        <span class="text-slate-600 tabular-nums"> (ผลสะสม ${formatPct(item.pct)} — สถานะ: ${meta.label})</span>
+                        <div class="text-slate-700 mt-0.5">สาเหตุ: ${escapeHtml(causeText)}</div>
+                      </li>
+                    `;
+                  })
+                  .join('')}
+              </ul>`;
+
+        const recsHtml =
+          state.recommendations.length === 0
+            ? `<p class="text-slate-600">ไม่มีข้อเสนอเพิ่มเติม</p>`
+            : `<ol class="space-y-2 list-decimal pl-5">
+                ${state.recommendations.map((r) => `<li class="text-slate-800">${escapeHtml(r)}</li>`).join('')}
+              </ol>`;
+
+        const container = document.getElementById('report-printable-area');
+        container.innerHTML = `
+          <!-- Training Notice Box -->
+          <div class="border border-slate-300 bg-slate-50 px-4 py-2 text-center text-xs font-semibold text-slate-700 rounded">
+            เอกสารจำลองเพื่อการฝึกอบรมเท่านั้น ไม่ใช่เอกสารจริงของสำนักงาน กสม.
+          </div>
+
+          <!-- Document Title -->
+          <div class="text-center border-b-2 border-navy pb-4">
+            <h1 class="text-xl font-bold text-navy">แบบรายงานผลการดำเนินงานตามตัวชี้วัด</h1>
+            <p class="text-base font-semibold text-slate-800 mt-1 tabular-nums">
+              ประจำไตรมาสที่ ${escapeHtml(state.quarter)} ปีงบประมาณ พ.ศ. ${escapeHtml(state.fiscalYear)}
+            </p>
+          </div>
+
+          <!-- Section 1 -->
+          <div class="space-y-2 print-break-avoid">
+            <h2 class="text-base font-bold text-navy">1. บทสรุปสำหรับผู้บริหาร</h2>
+            <div class="p-3.5 rounded border border-slate-200 bg-slate-50/60 text-slate-800 whitespace-pre-line tabular-nums">
+              ${escapeHtml(summaryText)}
+            </div>
+          </div>
+
+          <!-- Section 2 -->
+          <div class="space-y-2">
+            <h2 class="text-base font-bold text-navy">2. ผลรายตัวชี้วัด</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse border border-slate-300 text-sm">
+                <thead>
+                  <tr class="bg-navy text-white text-xs">
+                    <th class="py-2.5 px-3 text-left font-semibold">ตัวชี้วัด</th>
+                    <th class="py-2.5 px-3 text-right font-semibold whitespace-nowrap">เป้าหมาย</th>
+                    <th class="py-2.5 px-3 text-right font-semibold whitespace-nowrap">ผลสะสม</th>
+                    <th class="py-2.5 px-3 text-right font-semibold whitespace-nowrap">ร้อยละของเป้า</th>
+                    <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">สถานะ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${tableRowsHtml}
+                </tbody>
+              </table>
+            </div>
+            <p class="text-xs text-slate-600 tabular-nums pt-1">
+              เกณฑ์สถานะ ณ สิ้นไตรมาส 3: เขียว = ผลสะสมตั้งแต่ร้อยละ 75 ของเป้าหมายทั้งปีขึ้นไป | เหลือง = ร้อยละ 60–74 | แดง = ต่ำกว่าร้อยละ 60
+            </p>
+          </div>
+
+          <!-- Section 3 -->
+          <div class="space-y-2 print-break-avoid">
+            <h2 class="text-base font-bold text-navy">3. ตัวชี้วัดที่ต้องเร่งรัด</h2>
+            <div class="text-sm">${urgentHtml}</div>
+          </div>
+
+          <!-- Section 4 -->
+          <div class="space-y-2 print-break-avoid">
+            <h2 class="text-base font-bold text-navy">4. ข้อเสนอเพื่อพิจารณา</h2>
+            <div class="text-sm">${recsHtml}</div>
+          </div>
+        `;
+      }
+
+      /* =========================================================
+       * 8. MODAL CONTROLLERS (KPI, REPORT, CONFIRM)
+       * ========================================================= */
+      function openKpiModal(kpiId = null) {
+        const modal = document.getElementById('kpi-modal');
+        const titleEl = document.getElementById('kpi-modal-title');
+        const idInput = document.getElementById('kpi-id-input');
+        const nameInput = document.getElementById('kpi-name-input');
+        const ownerInput = document.getElementById('kpi-owner-input');
+        const targetInput = document.getElementById('kpi-target-input');
+        const actualInput = document.getElementById('kpi-actual-input');
+        const unitInput = document.getElementById('kpi-unit-input');
+        const causeInput = document.getElementById('kpi-cause-input');
+
+        if (kpiId) {
+          const kpi = state.kpis.find((k) => k.id === kpiId);
+          if (!kpi) return;
+          titleEl.textContent = 'แก้ไขข้อมูลตัวชี้วัด';
+          idInput.value = kpi.id;
+          nameInput.value = kpi.name;
+          ownerInput.value = kpi.owner || '';
+          targetInput.value = kpi.target;
+          actualInput.value = kpi.actual;
+          unitInput.value = kpi.unit;
+          causeInput.value = kpi.cause || '';
+        } else {
+          titleEl.textContent = 'เพิ่มตัวชี้วัดใหม่';
+          idInput.value = '';
+          nameInput.value = '';
+          ownerInput.value = '';
+          targetInput.value = '100';
+          actualInput.value = '75';
+          unitInput.value = 'ร้อยละ';
+          causeInput.value = '';
+        }
+
+        updateKpiModalPreview();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        nameInput.focus();
+      }
+
+      function closeKpiModal() {
+        const modal = document.getElementById('kpi-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function updateKpiModalPreview() {
+        const target = document.getElementById('kpi-target-input').value;
+        const actual = document.getElementById('kpi-actual-input').value;
+        const pct = calculatePct(actual, target);
+        const status = getStatusFromPct(pct);
+        const meta = getStatusMeta(status);
+
+        document.getElementById('kpi-preview-pct').textContent = formatPct(pct);
+        document.getElementById('kpi-preview-badge').innerHTML = `
+          <span class="inline-flex items-center px-3 py-1 rounded-md text-xs font-semibold border ${meta.badgeClass}">
+            ${meta.label} — ${meta.desc}
+          </span>
+        `;
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        pendingConfirmCallback = onConfirm;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirmModal() {
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        pendingConfirmCallback = null;
+      }
+
+      function openReportModal() {
+        renderOfficialReport();
+        const modal = document.getElementById('report-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeReportModal() {
+        const modal = document.getElementById('report-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      /* =========================================================
+       * 9. EVENT LISTENERS
+       * ========================================================= */
+      function bindEvents() {
+        // Notice bar dismiss
+        document.getElementById('dismiss-notice-btn').addEventListener('click', () => {
+          state.noticeDismissed = true;
+          saveState();
+          document.getElementById('notice-bar').classList.add('hidden');
+        });
+
+        // Theme toggle
+        document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
+
+        // Quarter & Fiscal Year selectors
+        document.getElementById('quarter-select').addEventListener('change', (e) => {
+          state.quarter = e.target.value;
+          saveState();
+          renderAll();
+        });
+        document.getElementById('year-select').addEventListener('change', (e) => {
+          state.fiscalYear = e.target.value;
+          saveState();
+          renderAll();
+        });
+
+        // Header action buttons
+        document.getElementById('open-add-kpi-btn').addEventListener('click', () => openKpiModal(null));
+        document.getElementById('open-report-btn').addEventListener('click', openReportModal);
+        document.getElementById('reset-demo-btn').addEventListener('click', () => {
+          openConfirmModal(
+            'รีเซ็ตข้อมูลจำลอง',
+            'ต้องการล้างการแก้ไขทั้งหมดและกลับไปใช้ข้อมูลจำลองไตรมาสที่ 3 ปีงบประมาณ 2569 หรือไม่?',
+            () => {
+              state = createDefaultState();
+              uiFilter = { status: 'all', search: '', sort: 'pct-desc' };
+              document.getElementById('kpi-search-input').value = '';
+              document.getElementById('kpi-sort-select').value = 'pct-desc';
+              saveState();
+              renderAll();
+              showToast('รีเซ็ตข้อมูลจำลองเรียบร้อยแล้ว');
+            }
+          );
+        });
+
+        // Clickable KPI Summary Cards (Filter table)
+        document.querySelectorAll('.summary-card').forEach((card) => {
+          card.addEventListener('click', () => {
+            const targetFilter = card.getAttribute('data-filter-card');
+            uiFilter.status = uiFilter.status === targetFilter && targetFilter !== 'all' ? 'all' : targetFilter;
+            renderSummarySection(getEnrichedKpis());
+            renderTable(getEnrichedKpis());
+            if (window.lucide) lucide.createIcons();
+            document.getElementById('section-kpi-table').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+        });
+
+        // Executive Summary edit / auto-generate
+        const summaryDisplay = document.getElementById('exec-summary-display');
+        const summaryEditorWrap = document.getElementById('exec-summary-editor-wrap');
+        const summaryTextarea = document.getElementById('exec-summary-textarea');
+        const lineCounter = document.getElementById('summary-line-counter');
+
+        function updateLineCounter() {
+          const lines = summaryTextarea.value ? summaryTextarea.value.split('\n').length : 0;
+          lineCounter.textContent = `จำนวนบรรทัด: ${lines} / 5`;
+          lineCounter.classList.toggle('text-[#B91C1C]', lines > 5);
+          lineCounter.classList.toggle('font-semibold', lines > 5);
+        }
+
+        summaryTextarea.addEventListener('input', updateLineCounter);
+
+        document.getElementById('toggle-edit-summary-btn').addEventListener('click', () => {
+          summaryTextarea.value = summaryDisplay.textContent;
+          updateLineCounter();
+          summaryDisplay.classList.add('hidden');
+          summaryEditorWrap.classList.remove('hidden');
+          summaryTextarea.focus();
+        });
+
+        document.getElementById('cancel-summary-btn').addEventListener('click', () => {
+          summaryEditorWrap.classList.add('hidden');
+          summaryDisplay.classList.remove('hidden');
+        });
+
+        document.getElementById('save-summary-btn').addEventListener('click', () => {
+          const val = summaryTextarea.value.trim();
+          state.customSummary = val === '' ? null : val;
+          saveState();
+          summaryEditorWrap.classList.add('hidden');
+          summaryDisplay.classList.remove('hidden');
+          renderSummarySection(getEnrichedKpis());
+          showToast('บันทึกบทสรุปสำหรับผู้บริหารแล้ว');
+        });
+
+        document.getElementById('auto-summary-btn').addEventListener('click', () => {
+          state.customSummary = null;
+          saveState();
+          summaryEditorWrap.classList.add('hidden');
+          summaryDisplay.classList.remove('hidden');
+          renderSummarySection(getEnrichedKpis());
+          showToast('สร้างบทสรุปอัตโนมัติจากข้อมูลล่าสุดแล้ว');
+        });
+
+        // Table filter tabs, search, sort
+        document.querySelectorAll('.status-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            uiFilter.status = btn.getAttribute('data-status-tab');
+            const enriched = getEnrichedKpis();
+            renderSummarySection(enriched);
+            renderTable(enriched);
+            if (window.lucide) lucide.createIcons();
+          });
+        });
+
+        document.getElementById('kpi-search-input').addEventListener('input', (e) => {
+          uiFilter.search = e.target.value;
+          renderTable(getEnrichedKpis());
+          if (window.lucide) lucide.createIcons();
+        });
+
+        document.getElementById('kpi-sort-select').addEventListener('change', (e) => {
+          uiFilter.sort = e.target.value;
+          renderTable(getEnrichedKpis());
+          if (window.lucide) lucide.createIcons();
+        });
+
+        // Table row actions (Event delegation)
+        document.getElementById('kpi-table-body').addEventListener('click', (e) => {
+          const editBtn = e.target.closest('[data-edit-kpi]');
+          if (editBtn) {
+            openKpiModal(editBtn.getAttribute('data-edit-kpi'));
+            return;
+          }
+          const deleteBtn = e.target.closest('[data-delete-kpi]');
+          if (deleteBtn) {
+            const id = deleteBtn.getAttribute('data-delete-kpi');
+            const kpi = state.kpis.find((k) => k.id === id);
+            if (!kpi) return;
+            openConfirmModal(
+              'ยืนยันการลบตัวชี้วัด',
+              `คุณต้องการลบตัวชี้วัด "${kpi.name}" ออกจากรายงานหรือไม่?`,
+              () => {
+                state.kpis = state.kpis.filter((k) => k.id !== id);
+                saveState();
+                renderAll();
+                showToast('ลบตัวชี้วัดเรียบร้อยแล้ว');
+              }
+            );
+          }
+        });
+
+        // Priority Section inline cause editing (Event delegation)
+        document.getElementById('priority-list').addEventListener('click', (e) => {
+          const editBtn = e.target.closest('[data-inline-cause-edit]');
+          if (editBtn) {
+            const id = editBtn.getAttribute('data-inline-cause-edit');
+            document.querySelector(`[data-cause-view="${id}"]`)?.classList.add('hidden');
+            const editor = document.querySelector(`[data-cause-editor="${id}"]`);
+            editor?.classList.remove('hidden');
+            document.querySelector(`[data-cause-input="${id}"]`)?.focus();
+            return;
+          }
+
+          const cancelBtn = e.target.closest('[data-cause-cancel]');
+          if (cancelBtn) {
+            const id = cancelBtn.getAttribute('data-cause-cancel');
+            document.querySelector(`[data-cause-editor="${id}"]`)?.classList.add('hidden');
+            document.querySelector(`[data-cause-view="${id}"]`)?.classList.remove('hidden');
+            return;
+          }
+
+          const saveBtn = e.target.closest('[data-cause-save]');
+          if (saveBtn) {
+            const id = saveBtn.getAttribute('data-cause-save');
+            const input = document.querySelector(`[data-cause-input="${id}"]`);
+            const kpi = state.kpis.find((k) => k.id === id);
+            if (kpi && input) {
+              kpi.cause = input.value.trim();
+              saveState();
+              renderPrioritySection(getEnrichedKpis());
+              if (window.lucide) lucide.createIcons();
+              showToast('อัปเดตสาเหตุเรียบร้อยแล้ว');
+            }
+          }
+        });
+
+        // Recommendations Section (Add, Edit, Delete)
+        const addRecWrap = document.getElementById('add-rec-form-wrap');
+        const newRecInput = document.getElementById('new-rec-input');
+
+        document.getElementById('show-add-rec-btn').addEventListener('click', () => {
+          if (state.recommendations.length >= MAX_RECOMMENDATIONS) return;
+          newRecInput.value = '';
+          addRecWrap.classList.remove('hidden');
+          newRecInput.focus();
+        });
+
+        document.getElementById('cancel-add-rec-btn').addEventListener('click', () => {
+          addRecWrap.classList.add('hidden');
+        });
+
+        document.getElementById('confirm-add-rec-btn').addEventListener('click', () => {
+          const val = newRecInput.value.trim();
+          if (!val) {
+            newRecInput.focus();
+            return;
+          }
+          if (state.recommendations.length >= MAX_RECOMMENDATIONS) return;
+          state.recommendations.push(val);
+          saveState();
+          addRecWrap.classList.add('hidden');
+          renderRecommendationsSection();
+          showToast('เพิ่มข้อเสนอเพื่อพิจารณาแล้ว');
+        });
+
+        document.getElementById('recommendations-list').addEventListener('click', (e) => {
+          const editBtn = e.target.closest('[data-rec-edit]');
+          if (editBtn) {
+            const idx = editBtn.getAttribute('data-rec-edit');
+            document.querySelector(`[data-rec-view="${idx}"]`)?.classList.add('hidden');
+            document.querySelector(`[data-rec-editor="${idx}"]`)?.classList.remove('hidden');
+            document.querySelector(`[data-rec-input="${idx}"]`)?.focus();
+            return;
+          }
+
+          const cancelBtn = e.target.closest('[data-rec-cancel]');
+          if (cancelBtn) {
+            const idx = cancelBtn.getAttribute('data-rec-cancel');
+            document.querySelector(`[data-rec-editor="${idx}"]`)?.classList.add('hidden');
+            document.querySelector(`[data-rec-view="${idx}"]`)?.classList.remove('hidden');
+            return;
+          }
+
+          const saveBtn = e.target.closest('[data-rec-save]');
+          if (saveBtn) {
+            const idx = Number(saveBtn.getAttribute('data-rec-save'));
+            const input = document.querySelector(`[data-rec-input="${idx}"]`);
+            if (input && input.value.trim()) {
+              state.recommendations[idx] = input.value.trim();
+              saveState();
+              renderRecommendationsSection();
+              showToast('บันทึกการแก้ไขข้อเสนอแล้ว');
+            }
+            return;
+          }
+
+          const deleteBtn = e.target.closest('[data-rec-delete]');
+          if (deleteBtn) {
+            const idx = Number(deleteBtn.getAttribute('data-rec-delete'));
+            state.recommendations.splice(idx, 1);
+            saveState();
+            renderRecommendationsSection();
+            showToast('ลบข้อเสนอเรียบร้อยแล้ว');
+          }
+        });
+
+        // KPI Modal events
+        document.getElementById('close-kpi-modal-btn').addEventListener('click', closeKpiModal);
+        document.getElementById('cancel-kpi-modal-btn').addEventListener('click', closeKpiModal);
+        document.getElementById('kpi-target-input').addEventListener('input', updateKpiModalPreview);
+        document.getElementById('kpi-actual-input').addEventListener('input', updateKpiModalPreview);
+
+        document.getElementById('kpi-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('kpi-id-input').value;
+          const name = document.getElementById('kpi-name-input').value.trim();
+          const owner = document.getElementById('kpi-owner-input').value.trim();
+          const target = Number(document.getElementById('kpi-target-input').value);
+          const actual = Number(document.getElementById('kpi-actual-input').value);
+          const unit = document.getElementById('kpi-unit-input').value.trim();
+          const cause = document.getElementById('kpi-cause-input').value.trim();
+
+          if (!name || !owner || !unit || !Number.isFinite(target) || target <= 0 || !Number.isFinite(actual) || actual < 0) {
+            return;
+          }
+
+          if (id) {
+            const idx = state.kpis.findIndex((k) => k.id === id);
+            if (idx !== -1) {
+              state.kpis[idx] = { id, name, owner, target, actual, unit, cause };
+            }
+            showToast('แก้ไขข้อมูลตัวชี้วัดเรียบร้อยแล้ว');
+          } else {
+            state.kpis.push({
+              id: 'kpi-' + Date.now(),
+              name,
+              owner,
+              target,
+              actual,
+              unit,
+              cause,
+            });
+            showToast('เพิ่มตัวชี้วัดใหม่เรียบร้อยแล้ว');
+          }
+
+          saveState();
+          closeKpiModal();
+          renderAll();
+        });
+
+        // Report Modal events
+        document.getElementById('close-report-modal-btn').addEventListener('click', closeReportModal);
+        document.getElementById('print-report-btn').addEventListener('click', () => window.print());
+
+        // Confirm Modal events
+        document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmModal);
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+          if (typeof pendingConfirmCallback === 'function') {
+            pendingConfirmCallback();
+          }
+          closeConfirmModal();
+        });
+
+        // Backdrop & Escape key close
+        [
+          { id: 'kpi-modal', close: closeKpiModal },
+          { id: 'report-modal', close: closeReportModal },
+          { id: 'confirm-modal', close: closeConfirmModal },
+        ].forEach(({ id, close }) => {
+          const el = document.getElementById(id);
+          el.addEventListener('click', (e) => {
+            if (e.target === el) close();
+          });
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeKpiModal();
+            closeReportModal();
+            closeConfirmModal();
+          }
+        });
+      }
+
+      /* =========================================================
+       * 10. INITIALIZATION
+       * ========================================================= */
+      initTheme();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
